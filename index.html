@@ -84,6 +84,8 @@ pre{background:var(--paper);border:1px solid var(--line);border-radius:10px;padd
 .empty{color:var(--mute);font-size:15px;padding:14px;border:1px dashed var(--line);border-radius:12px}
 .warn{background:var(--redt);border-radius:10px;padding:10px 12px;font-size:14px;margin-bottom:12px}
 a{color:var(--blue)}
+.secret{-webkit-text-security:disc}
+.secret:focus{-webkit-text-security:none}
 @media(max-width:860px){.grid{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:480px){.meta{grid-template-columns:minmax(0,1fr)}.key{width:70px;height:70px}.time{font-size:30px}.card{padding:14px}}
 </style>
@@ -169,11 +171,11 @@ a{color:var(--blue)}
 <details id="settings">
   <summary>설정</summary>
   <div class="set">
-    <div><label for="apiKey">Gemini API 키 (이 기기에만 저장)</label><input id="apiKey" type="password" autocomplete="off" placeholder="AIza…"></div>
+    <div><label for="apiKey">Gemini API 키 (이 기기에만 저장)</label><input id="apiKey" class="secret" type="text" name="gemini-key-field" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-form-type="other" inputmode="text" placeholder="AIza…"></div>
     <div><label for="model">AI 모델</label><input id="model" value="gemini-3.8-flash"></div>
     <div><label for="defTo">기본 받는 사람</label><input id="defTo" type="email" placeholder="예: name@gmail.com"></div>
     <div><label for="gas">자동 보내기 주소 (선택, Apps Script)</label><input id="gas" placeholder="https://script.google.com/macros/s/…/exec"></div>
-    <div><label for="gasToken">자동 보내기 암호 (선택)</label><input id="gasToken" type="password" autocomplete="off"></div>
+    <div><label for="gasToken">자동 보내기 암호 (선택)</label><input id="gasToken" class="secret" type="text" name="send-code-field" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-form-type="other"></div>
   </div>
   <div class="row"><button class="btn main" id="saveSet">저장</button><span id="setMsg" class="note" style="margin:0"></span></div>
   <p class="note">API 키 받기: aistudio.google.com/apikey 에서 구글 계정으로 「API 키 만들기」 → 복사해서 위에 붙여넣기. 키는 이 기기의 브라우저에만 저장되고, 휴대폰과 PC에 각각 한 번씩 넣어야 해요.</p>
