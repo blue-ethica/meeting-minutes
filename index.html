@@ -135,7 +135,7 @@ a{color:var(--blue)}
   </div>
 
   <div id="m-text" hidden>
-    <label for="transcript">회의 내용 (붙여넣기, 키보드 🎤 받아쓰기, 또는 실시간 받아쓰기)</label>
+    <label for="transcript">회의 내용 · 녹음을 정리하면 받아쓴 글이 여기 들어와요. 오타를 고친 뒤 「회의록 정리하기」를 다시 누르세요.</label>
     <textarea id="transcript" placeholder="회의 내용을 붙여넣거나, 아래 「실시간 받아쓰기」를 눌러 말하세요."></textarea>
     <div class="partial" id="partial"></div>
     <div class="row"><button class="btn" id="live">실시간 받아쓰기</button><label class="btn" for="txtFile" style="margin:0;color:var(--ink);font-size:15px">텍스트 파일 불러오기</label><input type="file" id="txtFile" accept=".txt,.md,.vtt,.srt,text/plain" hidden></div>
@@ -174,6 +174,7 @@ a{color:var(--blue)}
     <div><label for="apiKey">Gemini API 키 (이 기기에만 저장)</label><input id="apiKey" class="secret" type="text" name="gemini-key-field" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-form-type="other" inputmode="text" placeholder="AIza…"></div>
     <div><label for="model">AI 모델</label><input id="model" value="gemini-3.8-flash"></div>
     <div><label for="defTo">기본 받는 사람</label><input id="defTo" type="email" placeholder="예: name@gmail.com"></div>
+    <div style="grid-column:1/-1"><label for="terms">자주 나오는 이름·회사·용어 (쉼표로 구분, AI가 이 철자대로 받아써요)</label><input id="terms" placeholder="예: 김민수, 블루에티카, 하이엔드데일리, 가디산"></div>
     <div><label for="gas">자동 보내기 주소 (선택, Apps Script)</label><input id="gas" placeholder="https://script.google.com/macros/s/…/exec"></div>
     <div><label for="gasToken">자동 보내기 암호 (선택)</label><input id="gasToken" class="secret" type="text" name="send-code-field" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-form-type="other"></div>
   </div>
@@ -214,9 +215,9 @@ var mode='rec', minutes=null, fullText='', audioBlob=null, audioName='', current
 var SAMPLE={title:'12월 주간 기획회의',date:'2026-12-14',attendees:['김민수','이지은','박서준'],summary:'연말 프로모션을 12월 20일에 시작하기로 확정하고, 랜딩페이지 시안은 목요일까지 보완하기로 했다.',topics:[{heading:'연말 프로모션',points:['시작일 12월 20일 확정','할인율 15%로 결정']},{heading:'랜딩페이지',points:['시안 2종 공유','모바일 글자 크기 보완 필요']}],decisions:['프로모션 12월 20일 시작','할인율 15%'],actions:[{task:'랜딩페이지 시안 수정',owner:'이지은',due:'12/17'},{task:'광고 예산안 작성',owner:'박서준',due:'12/18'}],next:'12월 21일 오전 10시 후속 회의'};
 
 /* ---------- 설정 ---------- */
-function loadSet(){$('apiKey').value=ls.get('mm_key','');$('model').value=ls.get('mm_model','gemini-3.8-flash');$('defTo').value=ls.get('mm_to','');$('gas').value=ls.get('mm_gas','');$('gasToken').value=ls.get('mm_gtok','');$('to').value=$('defTo').value;refreshSet()}
+function loadSet(){$('apiKey').value=ls.get('mm_key','');$('model').value=ls.get('mm_model','gemini-3.8-flash');$('defTo').value=ls.get('mm_to','');$('gas').value=ls.get('mm_gas','');$('gasToken').value=ls.get('mm_gtok','');$('terms').value=ls.get('mm_terms','');$('to').value=$('defTo').value;refreshSet()}
 function refreshSet(){var k=!!ls.get('mm_key','');$('keyWarn').hidden=k;if(!k)$('settings').open=true;$('auto').hidden=!ls.get('mm_gas','');updateMail()}
-$('saveSet').onclick=function(){ls.set('mm_key',$('apiKey').value.trim());ls.set('mm_model',$('model').value.trim()||'gemini-3.8-flash');ls.set('mm_to',$('defTo').value.trim());ls.set('mm_gas',$('gas').value.trim());ls.set('mm_gtok',$('gasToken').value);$('to').value=$('defTo').value.trim();$('setMsg').textContent='저장했어요';refreshSet()};
+$('saveSet').onclick=function(){ls.set('mm_key',$('apiKey').value.trim());ls.set('mm_model',$('model').value.trim()||'gemini-3.8-flash');ls.set('mm_to',$('defTo').value.trim());ls.set('mm_gas',$('gas').value.trim());ls.set('mm_gtok',$('gasToken').value);ls.set('mm_terms',$('terms').value.trim());$('to').value=$('defTo').value.trim();$('setMsg').textContent='저장했어요';refreshSet()};
 
 /* ---------- 탭 ---------- */
 document.querySelectorAll('.tab').forEach(function(t){t.onclick=function(){setMode(t.dataset.mode)}});
@@ -330,7 +331,8 @@ async function gen(parts,json){
   return t;
 }
 var FORMAT='형식: {"title":문자열,"date":"YYYY-MM-DD","attendees":[이름],"summary":"2~3문장 요약","topics":[{"heading":주제,"points":[핵심 내용]}],"decisions":[결정 사항],"actions":[{"task":할 일,"owner":담당자 또는 "","due":기한 또는 ""}],"next":"다음 일정 또는 빈 문자열"}\n규칙: 원문에 실제로 나온 내용만 쓸 것. 원문에 없는 이름·숫자·날짜·결정·할 일을 만들어 넣지 말 것. 확실하지 않으면 빼거나 끝에 「(확인 필요)」를 붙일 것. 군말·잡담은 빼고 핵심만. 참석자를 알 수 없으면 빈 배열. 한국어로.';
-function ctx(){return '회의 이름: '+($('mtitle').value.trim()||'(없음, 내용에 맞게 지을 것)')+'\n날짜: '+($('mdate').value||today())}
+function terms(){var t=ls.get('mm_terms','');return t?'\n자주 나오는 이름·용어(이 철자를 그대로 쓸 것): '+t:''}
+function ctx(){return terms()+'\n회의 이름: '+($('mtitle').value.trim()||'(없음, 내용에 맞게 지을 것)')+'\n날짜: '+($('mdate').value||today())}
 
 $('summarize').onclick=async function(){
   if(!key()){$('settings').open=true;$('apiKey').focus();err('먼저 설정에 Gemini API 키를 넣고 저장해 주세요.');return}
@@ -346,7 +348,7 @@ $('summarize').onclick=async function(){
       if(audioBlob.size<14*1048576){setProg('녹음 준비 중…',.2);part={inline_data:{mime_type:mime,data:await b64(audioBlob)}}}
       else{var f=await uploadFile(audioBlob,mime);part={file_data:{mime_type:f.mimeType||mime,file_uri:f.uri}}}
       setProg('AI가 녹음을 받아쓰는 중… (1시간 녹음에 2~4분)',.7);
-      var tr=await gen([part,{text:'이 회의 녹음을 한국어로 처음부터 끝까지 빠짐없이 그대로 받아써라. 요약하지 말 것. 말하는 사람이 바뀌면 줄을 바꾸고 「화자1:」「화자2:」처럼 구분하되, 이름을 부르는 말이 나오면 그 이름을 써라. 잘 들리지 않는 부분은 지어내지 말고 「(안 들림)」으로 적어라. 말소리가 없는 구간은 건너뛰어라. 받아쓴 글만 답하라.'}],false);
+      var tr=await gen([part,{text:'이 회의 녹음을 한국어로 처음부터 끝까지 빠짐없이 그대로 받아써라. 요약하지 말 것. 말하는 사람이 바뀌면 줄을 바꾸고 「화자1:」「화자2:」처럼 구분하되, 이름을 부르는 말이 나오면 그 이름을 써라. 잘 들리지 않는 부분은 지어내지 말고 「(안 들림)」으로 적어라. 말소리가 없는 구간은 건너뛰어라. 받아쓴 글만 답하라.'+terms()}],false);
       var cut=gen.finish==='MAX_TOKENS';
       fullText=tr.trim();$('transcript').value=fullText;ls.set('mm_draft',fullText);
       setProg('받아쓴 글로 회의록을 정리하는 중…',.9);
@@ -421,7 +423,7 @@ function hist(){try{return JSON.parse(ls.get('mm_hist','[]'))||[]}catch(e){retur
 function saveHist(){var h=hist().filter(function(x){return x.id!==currentId});h.unshift({id:currentId,title:minutes.title,date:minutes.date,minutes:minutes,full:fullText.slice(0,100000)});ls.set('mm_hist',JSON.stringify(h.slice(0,40)));renderHist()}
 function markSent(){var h=hist();h.forEach(function(x){if(x.id===currentId)x.sent=1});ls.set('mm_hist',JSON.stringify(h));renderHist()}
 function renderHist(){var h=hist();$('hist').innerHTML=h.length?'<div class="list">'+h.map(function(r,i){return '<button class="item" data-i="'+i+'"><b>'+esc(r.title)+'</b><small>'+esc(r.date)+(r.sent?' · 보냄':'')+'</small></button>'}).join('')+'</div>':'<div class="empty">정리한 회의록이 여기에 쌓여요.</div>'}
-$('hist').onclick=function(e){var it=e.target.closest('.item');if(!it)return;var r=hist()[+it.dataset.i];if(!r)return;minutes=r.minutes;fullText=r.full||'';currentId=r.id;$('mtitle').value=r.title||'';$('mdate').value=r.date||today();$('mailMsg').innerHTML='';renderSheet();window.scrollTo({top:0,behavior:'smooth'})};
+$('hist').onclick=function(e){var it=e.target.closest('.item');if(!it)return;var r=hist()[+it.dataset.i];if(!r)return;minutes=r.minutes;fullText=r.full||'';currentId=r.id;if(fullText){$('transcript').value=fullText;ls.set('mm_draft',fullText)}$('mtitle').value=r.title||'';$('mdate').value=r.date||today();$('mailMsg').innerHTML='';renderSheet();window.scrollTo({top:0,behavior:'smooth'})};
 $('clear').onclick=function(){if(rec&&rec.state==='recording')return;minutes=null;fullText='';audioBlob=null;currentId=null;$('audioBox').hidden=true;$('timer').textContent='00:00';$('recState').textContent='버튼을 누르면 녹음을 시작해요 · 최대 3시간';$('transcript').value='';ls.set('mm_draft','');$('mtitle').value='';$('mdate').value=today();$('sumMsg').innerHTML='';$('mailMsg').innerHTML='';$('recover').hidden=true;clearChunks();renderSheet()};
 
 /* ---------- 시작 ---------- */
